@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>せどりチェッカー</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* パスワード画面 */
+    #password-screen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+
+    .password-box {
+      background: white;
+      border-radius: 20px;
+      padding: 36px 28px;
+      width: 320px;
+      max-width: 90vw;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+
+    .password-box .lock { font-size: 48px; margin-bottom: 12px; }
+    .password-box h2 { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+    .password-box p { font-size: 13px; color: #888; margin-bottom: 20px; }
+
+    .password-box input {
+      width: 100%;
+      padding: 14px;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      font-size: 18px;
+      text-align: center;
+      letter-spacing: 4px;
+      outline: none;
+      margin-bottom: 12px;
+      transition: border-color 0.2s;
+    }
+
+    .password-box input:focus { border-color: #667eea; }
+
+    .password-box button {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .password-box .error {
+      color: #e53935;
+      font-size: 13px;
+      margin-top: 10px;
+      display: none;
+    }
+
+    #app { display: none; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: #1a1a1a;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      padding: 16px 20px;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    header h1 { font-size: 20px; font-weight: 700; }
+    header p { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+
+    .container { padding: 16px; max-width: 480px; margin: 0 auto; }
+
+    /* カメラエリア */
+    .camera-section {
+      background: white;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+    }
+
+    .camera-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .camera-header span { font-size: 18px; }
+    .camera-header h2 { font-size: 15px; font-weight: 600; }
+
+    #scanner-container {
+      position: relative;
+      width: 100%;
+      background: #000;
+      display: none;
+    }
+
+    #scanner-container video {
+      width: 100%;
+      display: block;
+    }
+
+    .scan-overlay {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 70%;
+      height: 80px;
+      border: 2px solid #fff;
+      border-radius: 8px;
+      box-shadow: 0 0 0 2000px rgba(0,0,0,0.4);
+      pointer-events: none;
+    }
+
+    .scan-line {
+      position: absolute;
+      width: 100%;
+      height: 2px;
+      background: #ff4444;
+      animation: scanline 2s linear infinite;
+    }
+
+    @keyframes scanline {
+      0% { top: 0; }
+      100% { top: 100%; }
+    }
+
+    .camera-actions { padding: 14px 16px; }
+
+    .btn-scan {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.2s;
+    }
+
+    .btn-scan:active { opacity: 0.8; }
+
+    .btn-stop {
+      background: #ff4444;
+    }
+
+    /* バーコード手入力 */
+    .manual-input {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .manual-input input {
+      flex: 1;
+      padding: 12px 14px;
+      border: 1px solid #e0e0e0;
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .manual-input input:focus { border-color: #667eea; }
+
+    .btn-search {
+      padding: 12px 18px;
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 検索結果バナー */
+    .result-banner {
+      background: #e8f5e9;
+      border: 1px solid #a5d6a7;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .result-banner .barcode-text {
+      font-size: 13px;
+      color: #555;
+    }
+
+    .result-banner .barcode-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #2e7d32;
+      letter-spacing: 1px;
+    }
+
+    /* 検索ボタンエリア */
+    .search-section {
+      background: white;
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .search-section h2 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #666;
+      margin-bottom: 10px;
+    }
+
+    .search-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .search-label {
+      font-size: 11px;
+      color: #aaa;
+      margin: 10px 0 6px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .btn-platform {
+      padding: 14px 10px;
+      border: none;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+
+    .btn-platform:active { transform: scale(0.96); opacity: 0.8; }
+
+    .btn-platform .icon { font-size: 22px; }
+    .btn-platform .sub { font-size: 11px; font-weight: 400; opacity: 0.8; }
+
+    .btn-mercari { background: #ff4f93; color: white; }
+    .btn-mercari-sold { background: #c2185b; color: white; }
+    .btn-yahoo { background: #ff0033; color: white; }
+    .btn-amazon { background: #ff9900; color: #1a1a1a; }
+    .btn-aucfan { background: #4caf50; color: white; }
+    .btn-keepa { background: #1565c0; color: white; }
+    .btn-full { grid-column: 1 / -1; }
+
+    /* 利益計算 */
+    .calc-section {
+      background: white;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+    }
+
+    .calc-section h2 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .input-row {
+      margin-bottom: 12px;
+    }
+
+    .input-row label {
+      font-size: 13px;
+      color: #666;
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .input-row input, .input-row select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #e0e0e0;
+      border-radius: 10px;
+      font-size: 16px;
+      outline: none;
+      appearance: none;
+    }
+
+    .input-row input:focus, .input-row select:focus {
+      border-color: #667eea;
+    }
+
+    .yen-input {
+      position: relative;
+    }
+
+    .yen-input::before {
+      content: '¥';
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #666;
+      font-size: 16px;
+      z-index: 1;
+    }
+
+    .yen-input input {
+      padding-left: 28px;
+    }
+
+    .btn-calc {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #43e97b, #38f9d7);
+      color: #1a1a1a;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+      transition: opacity 0.2s;
+    }
+
+    .btn-calc:active { opacity: 0.8; }
+
+    /* 計算結果 */
+    .calc-result {
+      margin-top: 14px;
+      display: none;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .result-card {
+      background: #f8f9fa;
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .result-card .label {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 4px;
+    }
+
+    .result-card .value {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .profit-banner {
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .profit-banner .label { font-size: 13px; margin-bottom: 4px; }
+    .profit-banner .amount { font-size: 28px; font-weight: 800; }
+    .profit-banner .margin { font-size: 14px; margin-top: 4px; }
+
+    .profit-positive { background: #e8f5e9; color: #2e7d32; }
+    .profit-negative { background: #ffebee; color: #c62828; }
+    .profit-neutral { background: #f5f5f5; color: #555; }
+
+    /* 履歴 */
+    .history-section {
+      background: white;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      margin-bottom: 80px;
+    }
+
+    .history-section h2 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-clear-history {
+      font-size: 12px;
+      color: #ff4444;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+
+    .history-empty {
+      text-align: center;
+      color: #aaa;
+      font-size: 13px;
+      padding: 20px 0;
+    }
+
+    .history-item {
+      border-bottom: 1px solid #f0f0f0;
+      padding: 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .history-item:last-child { border-bottom: none; }
+
+    .history-item .info .barcode { font-size: 13px; color: #888; }
+    .history-item .info .profit-text { font-size: 15px; font-weight: 700; }
+
+    .history-item .info .time { font-size: 11px; color: #bbb; margin-top: 2px; }
+
+    .badge {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    .badge-profit { background: #e8f5e9; color: #2e7d32; }
+    .badge-loss { background: #ffebee; color: #c62828; }
+
+    /* スキャン成功アニメ */
+    @keyframes flash {
+      0% { background: rgba(102, 126, 234, 0.3); }
+      100% { background: transparent; }
+    }
+
+    .flash { animation: flash 0.5s ease-out; }
+  </style>
+</head>
+<body>
+
+<!-- パスワード画面 -->
+<div id="password-screen">
+  <div class="password-box">
+    <div class="lock">🔒</div>
+    <h2>せどりチェッカー</h2>
+    <p>パスワードを入力してください</p>
+    <input type="password" id="pw-input" placeholder="••••••••" onkeydown="if(event.key==='Enter') checkPassword()">
+    <button onclick="checkPassword()">ログイン</button>
+    <div class="error" id="pw-error">パスワードが違います</div>
+  </div>
+</div>
+
+<!-- メインアプリ -->
+<div id="app">
+
+<header>
+  <h1>📦 せどりチェッカー</h1>
+  <p>バーコードをスキャンして相場をチェック</p>
+</header>
+
+<div class="container">
+
+  <!-- カメラスキャン -->
+  <div class="camera-section">
+    <div class="camera-header">
+      <span>📷</span>
+      <h2>バーコードスキャン</h2>
+    </div>
+    <div id="scanner-container">
+      <div class="scan-overlay">
+        <div class="scan-line"></div>
+      </div>
+    </div>
+    <div class="camera-actions">
+      <button class="btn-scan" id="btn-toggle-scan" onclick="toggleScan()">
+        <span>📷</span> スキャン開始
+      </button>
+      <div class="manual-input">
+        <input type="number" id="manual-barcode" placeholder="バーコードを手入力" inputmode="numeric">
+        <button class="btn-search" onclick="onBarcodeDetected(document.getElementById('manual-barcode').value)">検索</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- スキャン結果 -->
+  <div class="result-banner" id="result-banner">
+    <div class="barcode-text">スキャン結果</div>
+    <div class="barcode-value" id="barcode-display">-</div>
+  </div>
+
+  <!-- 相場検索ボタン -->
+  <div class="search-section" id="search-section">
+    <h2>🔍 相場・売れ行きを確認</h2>
+
+    <div class="search-label">📈 売れ行きチェック</div>
+    <div class="search-buttons">
+      <button class="btn-platform btn-keepa btn-full" onclick="openSearch('keepa')">
+        <span class="icon">📊</span>
+        Keepa
+        <span class="sub">Amazonランク・価格履歴（売れ行き確認）</span>
+      </button>
+      <button class="btn-platform btn-mercari-sold" onclick="openSearch('mercari-sold')">
+        <span class="icon">✅</span>
+        メルカリ 売れた商品
+        <span class="sub">実際に売れた件数を確認</span>
+      </button>
+      <button class="btn-platform btn-aucfan" onclick="openSearch('aucfan')">
+        <span class="icon">📊</span>
+        aucfan
+        <span class="sub">ヤフオク落札相場</span>
+      </button>
+    </div>
+
+    <div class="search-label">💰 現在の出品価格</div>
+    <div class="search-buttons">
+      <button class="btn-platform btn-mercari" onclick="openSearch('mercari')">
+        <span class="icon">🛍</span>
+        メルカリ
+        <span class="sub">出品中の価格</span>
+      </button>
+      <button class="btn-platform btn-yahoo" onclick="openSearch('yahoo')">
+        <span class="icon">🏷</span>
+        ヤフオク
+        <span class="sub">出品中の価格</span>
+      </button>
+      <button class="btn-platform btn-amazon" onclick="openSearch('amazon')">
+        <span class="icon">📦</span>
+        Amazon
+        <span class="sub">新品・中古価格</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 利益計算 -->
+  <div class="calc-section">
+    <h2>💰 利益計算</h2>
+
+    <div class="input-row">
+      <label>販売先プラットフォーム</label>
+      <select id="platform" onchange="updateFeeRate()">
+        <option value="0.10">メルカリ（手数料10%）</option>
+        <option value="0.088">ヤフオク（手数料8.8%）</option>
+        <option value="0.15">Amazon（手数料約15%）</option>
+      </select>
+    </div>
+
+    <div class="input-row">
+      <label>仕入れ値（税込）</label>
+      <div class="yen-input">
+        <input type="number" id="buy-price" placeholder="0" inputmode="numeric">
+      </div>
+    </div>
+
+    <div class="input-row">
+      <label>想定売値</label>
+      <div class="yen-input">
+        <input type="number" id="sell-price" placeholder="0" inputmode="numeric">
+      </div>
+    </div>
+
+    <div class="input-row">
+      <label>送料（出品者負担の場合）</label>
+      <div class="yen-input">
+        <input type="number" id="shipping" placeholder="0" inputmode="numeric" value="0">
+      </div>
+    </div>
+
+    <button class="btn-calc" onclick="calculate()">💰 利益を計算する</button>
+
+    <div class="calc-result" id="calc-result">
+      <div class="result-grid">
+        <div class="result-card">
+          <div class="label">販売手数料</div>
+          <div class="value" id="fee-amount">-</div>
+        </div>
+        <div class="result-card">
+          <div class="label">手取り額</div>
+          <div class="value" id="net-amount">-</div>
+        </div>
+      </div>
+      <div class="profit-banner" id="profit-banner">
+        <div class="label" id="profit-label">利益</div>
+        <div class="amount" id="profit-amount">-</div>
+        <div class="margin" id="profit-margin">-</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 計算履歴 -->
+  <div class="history-section">
+    <h2>
+      🕐 計算履歴
+      <button class="btn-clear-history" onclick="clearHistory()">クリア</button>
+    </h2>
+    <div id="history-list">
+      <div class="history-empty">まだ計算履歴がありません</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let currentBarcode = null;
+  let isScanning = false;
+  let feeRate = 0.10;
+  let history = [];
+
+  function updateFeeRate() {
+    feeRate = parseFloat(document.getElementById('platform').value);
+  }
+
+  function toggleScan() {
+    if (isScanning) {
+      stopScan();
+    } else {
+      startScan();
+    }
+  }
+
+  function startScan() {
+    const container = document.getElementById('scanner-container');
+    container.style.display = 'block';
+
+    Quagga.init({
+      inputStream: {
+        name: 'Live',
+        type: 'LiveStream',
+        target: container,
+        constraints: {
+          facingMode: 'environment',
+          width: { min: 640 },
+          height: { min: 480 },
+        },
+      },
+      locator: {
+        patchSize: 'medium',
+        halfSample: true,
+      },
+      numOfWorkers: 2,
+      frequency: 10,
+      decoder: {
+        readers: ['ean_reader', 'ean_8_reader', 'code_128_reader', 'upc_reader'],
+      },
+      locate: true,
+    }, function(err) {
+      if (err) {
+        alert('カメラの起動に失敗しました。\nHTTPS環境または手入力をお試しください。');
+        container.style.display = 'none';
+        return;
+      }
+      Quagga.start();
+      isScanning = true;
+
+      const btn = document.getElementById('btn-toggle-scan');
+      btn.innerHTML = '<span>⏹</span> スキャン停止';
+      btn.classList.add('btn-stop');
+    });
+
+    let lastResult = null;
+    Quagga.onDetected(function(result) {
+      const code = result.codeResult.code;
+      if (code && code !== lastResult) {
+        lastResult = code;
+        onBarcodeDetected(code);
+        stopScan();
+      }
+    });
+  }
+
+  function stopScan() {
+    Quagga.stop();
+    isScanning = false;
+    const container = document.getElementById('scanner-container');
+    container.style.display = 'none';
+
+    const btn = document.getElementById('btn-toggle-scan');
+    btn.innerHTML = '<span>📷</span> スキャン開始';
+    btn.classList.remove('btn-stop');
+  }
+
+  function onBarcodeDetected(code) {
+    if (!code || code.toString().trim() === '') return;
+    code = code.toString().trim();
+    currentBarcode = code;
+
+    // 結果バナー表示
+    const banner = document.getElementById('result-banner');
+    const display = document.getElementById('barcode-display');
+    display.textContent = code;
+    banner.style.display = 'block';
+    banner.classList.add('flash');
+    setTimeout(() => banner.classList.remove('flash'), 500);
+
+    // 検索セクション表示
+    document.getElementById('search-section').style.display = 'block';
+
+    // 手入力欄に反映
+    document.getElementById('manual-barcode').value = code;
+
+    // スムーズスクロール
+    banner.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function openSearch(platform) {
+    const q = currentBarcode || document.getElementById('manual-barcode').value;
+    if (!q) {
+      alert('先にバーコードをスキャンするか手入力してください');
+      return;
+    }
+    const enc = encodeURIComponent(q);
+    const urls = {
+      mercari: `https://jp.mercari.com/search?keyword=${enc}&status=on_sale`,
+      'mercari-sold': `https://jp.mercari.com/search?keyword=${enc}&status=sold_out`,
+      yahoo: `https://auctions.yahoo.co.jp/search/search?p=${enc}&va=${enc}`,
+      amazon: `https://www.amazon.co.jp/s?k=${enc}`,
+      aucfan: `https://aucfan.com/search1/?q=${enc}`,
+      keepa: `https://keepa.com/#!search/5/${enc}`,
+    };
+    window.open(urls[platform], '_blank');
+  }
+
+  function calculate() {
+    const buyPrice = parseInt(document.getElementById('buy-price').value) || 0;
+    const sellPrice = parseInt(document.getElementById('sell-price').value) || 0;
+    const shipping = parseInt(document.getElementById('shipping').value) || 0;
+
+    if (buyPrice === 0 || sellPrice === 0) {
+      alert('仕入れ値と売値を入力してください');
+      return;
+    }
+
+    feeRate = parseFloat(document.getElementById('platform').value);
+    const fee = Math.round(sellPrice * feeRate);
+    const net = sellPrice - fee - shipping;
+    const profit = net - buyPrice;
+    const margin = ((profit / sellPrice) * 100).toFixed(1);
+
+    document.getElementById('fee-amount').textContent = `¥${fee.toLocaleString()}`;
+    document.getElementById('net-amount').textContent = `¥${net.toLocaleString()}`;
+    document.getElementById('profit-amount').textContent = `¥${Math.abs(profit).toLocaleString()}`;
+    document.getElementById('profit-margin').textContent = `利益率 ${margin}%`;
+
+    const banner = document.getElementById('profit-banner');
+    const label = document.getElementById('profit-label');
+
+    banner.className = 'profit-banner';
+    if (profit > 0) {
+      banner.classList.add('profit-positive');
+      label.textContent = '✅ 利益';
+    } else if (profit < 0) {
+      banner.classList.add('profit-negative');
+      label.textContent = '❌ 損失';
+    } else {
+      banner.classList.add('profit-neutral');
+      label.textContent = '± 損益なし';
+    }
+
+    document.getElementById('calc-result').style.display = 'block';
+
+    // 履歴に追加
+    addHistory(buyPrice, sellPrice, profit, currentBarcode);
+  }
+
+  function addHistory(buy, sell, profit, barcode) {
+    const now = new Date();
+    const time = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+    history.unshift({ buy, sell, profit, barcode, time });
+    if (history.length > 20) history.pop();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('history-list');
+    if (history.length === 0) {
+      list.innerHTML = '<div class="history-empty">まだ計算履歴がありません</div>';
+      return;
+    }
+    list.innerHTML = history.map(h => `
+      <div class="history-item">
+        <div class="info">
+          ${h.barcode ? `<div class="barcode">📦 ${h.barcode}</div>` : ''}
+          <div class="profit-text" style="color: ${h.profit >= 0 ? '#2e7d32' : '#c62828'}">
+            仕入 ¥${h.buy.toLocaleString()} → 売値 ¥${h.sell.toLocaleString()}
+          </div>
+          <div class="time">${h.time}</div>
+        </div>
+        <span class="badge ${h.profit >= 0 ? 'badge-profit' : 'badge-loss'}">
+          ${h.profit >= 0 ? '+' : ''}¥${h.profit.toLocaleString()}
+        </span>
+      </div>
+    `).join('');
+  }
+
+  function clearHistory() {
+    if (confirm('履歴をクリアしますか？')) {
+      history = [];
+      renderHistory();
+    }
+  }
+
+  // ============================================================
+  // パスワード認証
+  // ============================================================
+
+  // ★★★ ここのパスワードを好きな文字に変えてください ★★★
+  const CORRECT_PASSWORD = 'sedori1234';
+
+  function checkPassword() {
+    const input = document.getElementById('pw-input').value;
+    if (input === CORRECT_PASSWORD) {
+      document.getElementById('password-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+    } else {
+      document.getElementById('pw-error').style.display = 'block';
+      document.getElementById('pw-input').value = '';
+      document.getElementById('pw-input').focus();
+    }
+  }
+</script>
+
+</div> <!-- #app -->
+
+</body>
+</html>
